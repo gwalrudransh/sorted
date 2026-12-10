@@ -61,6 +61,7 @@ export default function SignIn() {
 
   async function google() {
     if (!SUPABASE_ENABLED) return demo();
+    if (process.env.NEXT_PUBLIC_GOOGLE_ENABLED !== "true") return setMsg("Google sign-in isn't switched on yet. Use email and password, or try the demo.");
     await supabaseBrowser().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}/auth/callback` },
