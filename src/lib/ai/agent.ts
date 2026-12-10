@@ -16,12 +16,25 @@ export async function runAgent(question: string, ctx: Context, today: string): P
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const contents: Content[] = [{ role: "user", parts: [{ text: question }] }];
+      const models = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[];
+      let model = models[0];
       for (let turn = 0; turn < 4; turn++) {
-        const res = await ai.models.generateContent({
-          model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-          contents,
-          config: { systemInstruction: SYSTEM.replace("{today}", today), tools: [{ functionDeclarations: [...TOOL_DECLARATIONS] }], temperature: 0.2 },
-        });
+        let res;
+        for (;;) {
+          try {
+            res = await ai.models.generateContent({
+              model,
+              contents,
+              config: { systemInstruction: SYSTEM.replace("{today}", today), tools: [{ functionDeclarations: [...TOOL_DECLARATIONS] }], temperature: 0.2 },
+            });
+            break;
+          } catch (e) {
+            const next = models[models.indexOf(model) + 1];
+            console.error(`[agent] model ${model} failed:`, e);
+            if (!next) throw e;
+            model = next;
+          }
+        }
         const calls = res.functionCalls;
         if (!calls?.length) return { answer: res.text ?? "I couldn't work that out.", steps, citations: cites(), engine: "gemini-agent" };
         contents.push(res.candidates![0].content!);
@@ -45,18 +58,20 @@ export async function runAgent(question: string, ctx: Context, today: string): P
   const t = question.toLowerCase();
   const when = /overdue|late|missed/.test(t) ? "overdue" : /today/.test(t) ? "today" : /week|soon|upcoming/.test(t) ? "week" : "all";
   const kind = /bill|pay|money|rent/.test(t) ? "bill" : /job|interview|applic/.test(t) ? "job" : "any";
-  const asksContent = /said|send|sent|email|message|mail|about|notes?|who|why|what does/.test(t);
+  const asksItems = /due|deadline|overdue|late|bill|pay|rent|task|todo|to-do|job|interview|applic|appointment|schedule|week|today|tomorrow|remind|pending|upcoming/.test(t);
   let text = "";
-  if (!asksContent || /due|deadline|overdue|bill|pay/.test(t)) {
+  if (asksItems) {
     steps.push({ tool: "list_items", args: { when, kind } });
-    text += (await runTool("list_items", { when, kind }, ctx)).text;
-  }
-  if (asksContent || !text || text === "No matching items.") {
+    const r = await runTool("list_items", { when, kind }, ctx);
+    text = r.text === "No matching items." ? "Nothing matches that right now." : `Here is what I found:\n${r.text}`;
+  } else {
     steps.push({ tool: "search_messages", args: { query: question } });
     const r = await runTool("search_messages", { query: question }, ctx);
     if (r.hits) hits.push(...r.hits);
-    text = r.hits?.length ? `Here is what I found in your messages:\n${r.hits.map((h) => `• ${h.text.slice(0, 200)} (${h.sourceTitle})`).join("\n")}` : text || "I couldn't find that.";
-  } else text = `Here is what I found:\n${text}`;
+    text = r.hits?.length
+      ? `Here is what I found in your messages:\n${r.hits.map((h) => `• ${h.text.slice(0, 200)} (${h.sourceTitle})`).join("\n")}`
+      : "I couldn't find that in your deadlines or saved messages. Try asking about what's due, your bills, or a person's message.";
+  }
   return { answer: text, steps, citations: cites(), engine: "rules-agent" };
 }
 
