@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { syncCalendar, type CalResult } from "@/lib/calendar";
 import { connectGmail, scanGmail, type ScanResult } from "@/lib/gmail";
 import { SUPABASE_ENABLED } from "@/lib/supabase/config";
 import { useProfile } from "@/lib/profile";
@@ -21,9 +22,12 @@ export default function Settings() {
   const [step, setStep] = useState(0);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [cal, setCal] = useState<CalResult | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const real = SUPABASE_ENABLED;
   const apps: [string, string, string, string, () => void][] = [
     ["📧", "Gmail", real ? "Connect" : "Demo", "Reads recent mail for dates, bills and jobs", () => { if (real) connectGmail(); else setModal("li"); }],
+    ["📆", "Google Calendar", real ? "Connect" : "Demo", "Imports your events and adds your deadlines to your calendar", () => { if (real) connectGmail(); else setModal("li"); }],
     ["💬", "WhatsApp", "Set up", "Forward messages to the Sorted bot (demo)", () => { setStep(0); setModal("wa"); }],
     ["💼", "LinkedIn", "How it works", "LinkedIn blocks reading messages, so use Share", () => setModal("li")],
     ["✈️", "Telegram", "Set up", "Forward messages to the Sorted Telegram bot", () => setModal("tg")],
@@ -43,6 +47,13 @@ export default function Settings() {
             <div style={{ flex: 1, fontSize: 13 }}>After connecting Gmail, scan your last 14 days of mail.
               {scan && <div className="muted" style={{ fontSize: 12 }}>{scan.error ?? `Read ${scan.scanned} new emails: ${scan.added} added, ${scan.review} to review.`}</div>}</div>
             <button className="btn sm primary" disabled={scanning} onClick={async () => { setScanning(true); setScan(await scanGmail()); setScanning(false); }}>{scanning ? "Reading…" : "Scan Gmail now"}</button>
+          </div>
+        )}
+        {real && (
+          <div className="row">
+            <div style={{ flex: 1, fontSize: 13 }}>After connecting, sync the next 14 days with Google Calendar.
+              {cal && <div className="muted" style={{ fontSize: 12 }}>{cal.error ?? `Imported ${cal.imported} events and added ${cal.pushed} of your deadlines to the calendar.`}</div>}</div>
+            <button className="btn sm primary" disabled={syncing} onClick={async () => { setSyncing(true); setCal(await syncCalendar()); setSyncing(false); }}>{syncing ? "Syncing…" : "Sync calendar now"}</button>
           </div>
         )}
         <div className="row" style={{ border: "1.5px dashed var(--line)", borderRadius: 12, padding: 12, marginTop: 4 }}><span style={{ fontSize: 22 }}>➕</span><div style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>Connect other apps</div><button className="btn sm" onClick={() => setModal("li")}>Browse apps</button></div>

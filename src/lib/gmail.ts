@@ -4,13 +4,14 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 const SEEN_KEY = "sorted.gmail.seen.v1";
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 export async function connectGmail() {
   await supabaseBrowser().auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo: `${location.origin}/auth/callback?next=/app/settings`,
-      scopes: GMAIL_SCOPE,
+      scopes: `${GMAIL_SCOPE} ${CALENDAR_SCOPE}`,
       queryParams: { access_type: "offline", prompt: "consent" },
     },
   });
