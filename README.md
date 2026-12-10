@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sorted
 
-## Getting Started
+**Your life admin, handled.** Sorted reads your emails, messages, PDFs and notes, finds every deadline, bill, task and job application, and keeps them in one place with reminders.
 
-First, run the development server:
+**Live demo:** https://sorted-13cu.vercel.app  (click **Try the demo, no sign-up**)
 
+## What it does
+- **Smart inbox:** paste an email or message, or upload a PDF. The AI pulls out deadlines, bills, appointments, replies you owe, promises and job updates, each with the exact quote it came from.
+- **You stay in control:** sure items are added automatically, unsure ones wait in **Review** with the original message highlighted.
+- **Home screen that fits you:** an onboarding quiz decides which boxes appear (overdue, today, money, waiting on others, job tracker…).
+- **Ask Sorted:** ask "what's due this week?" or "what did Aman ask me?".
+- **Job tracker, calendar with clash warnings, search, activity log.**
+
+## AI engineering
+| Concept | Where |
+|---|---|
+| Structured extraction (Gemini + JSON schema, rules-engine fallback) | `src/lib/extract` |
+| RAG: chunking, embeddings, cosine retrieval, keyword fallback | `src/lib/ai/rag.ts` |
+| Tool-using agent (`list_items`, `search_messages`) with visible steps and citations | `src/lib/ai/agent.ts` |
+| MCP server (JSON-RPC over HTTP) exposing the same tools to other AI apps | `src/app/api/mcp/route.ts` |
+| Evals: labelled test set run against the live extractor | `/app/ai` and `src/app/api/eval` |
+
+Try the MCP server: `curl -X POST <site>/api/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+
+## Stack
+Next.js 16 (App Router), React 19, Tailwind 4, TypeScript, Supabase (auth + Postgres with row-level security), Google Gemini (free tier), Vercel.
+
+## Run it yourself
 ```bash
+npm install
+cp .env.example .env.local   # optional: add Supabase and Gemini keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+With no keys it runs in demo mode: data stays in your browser and a rules engine replaces Gemini. Run `supabase/schema.sql` in the Supabase SQL editor to enable real accounts.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Honest limits
+- Gmail is the only source that can be read automatically. LinkedIn and Instagram don't allow reading personal messages, so those use Share.
+- WhatsApp's official API only works with business numbers, so the WhatsApp bot is a demo.
+- Apple and phone sign-in need paid services and are switched off.
