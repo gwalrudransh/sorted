@@ -1,0 +1,42 @@
+import type { Item, Source } from "@/lib/types";
+import { bucketOf, fmtDue } from "@/lib/dates";
+import { retrieve, type Hit } from "./rag";
+
+export interface Context { items: Item[]; sources: Source[] }
+
+export const TOOL_DECLARATIONS = [
+  {
+    name: "search_messages",
+    description: "Semantic search over the user's saved emails, messages, PDFs and notes. Use for questions about what someone said or what a document contains.",
+    parametersJsonSchema: { type: "object", properties: { query: { type: "string", description: "What to look for" } }, required: ["query"] },
+  },
+  {
+    name: "list_items",
+    description: "List the user's tracked items (deadlines, bills, tasks, jobs). Use for 'what is due' style questions.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        when: { type: "string", enum: ["overdue", "today", "week", "later", "all"], description: "Time window" },
+        kind: { type: "string", enum: ["deadline", "task", "bill", "appointment", "reply", "promise", "job", "any"] },
+      },
+    },
+  },
+] as const;
+
+export interface ToolResult { text: string; hits?: Hit[] }
+
+export async function runTool(name: string, args: Record<string, unknown>, ctx: Context): Promise<ToolResult> {
+  if (name === "search_messages") {
+    const hits = await retrieve(String(args.query ?? ""), ctx.sources, 4);
+    if (!hits.length) return { text: "No saved messages matched.", hits };
+    return { text: hits.map((h, i) => `[${i + 1}] (${h.sourceTitle}) ${h.text}`).join("\n\n"), hits };
+  }
+  if (name === "list_items") {
+    const when = String(args.when ?? "all");
+    const kind = String(args.kind ?? "any");
+    const list = ctx.items.filter((i) => i.status === "active" && (kind === "any" || i.kind === kind) && (when === "all" || bucketOf(i) === when || (when === "week" && bucketOf(i) === "today")));
+    if (!list.length) return { text: "No matching items." };
+    return { text: list.slice(0, 15).map((i) => `- ${i.title} (${i.kind}, ${fmtDue(i)}${i.amount ? ", " + i.amount : ""})`).join("\n") };
+  }
+  return { text: `Unknown tool ${name}` };
+}

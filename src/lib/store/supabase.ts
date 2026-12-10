@@ -65,6 +65,10 @@ export const supabaseStore: Store = {
     if (error) throw error;
     return (data ?? []).map(toItem);
   },
+  async listSources() {
+    const { data } = await supabaseBrowser().from("sources").select("*").order("created_at", { ascending: false }).limit(200);
+    return (data ?? []).map((d: Record<string, string>) => ({ id: d.id, type: d.type, title: d.title, content: d.content, summary: d.summary, fileName: d.file_name, createdAt: d.created_at }) as Source);
+  },
   async getSource(id) {
     const { data } = await supabaseBrowser().from("sources").select("*").eq("id", id).maybeSingle();
     if (!data) return null;

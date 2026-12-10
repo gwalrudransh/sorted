@@ -13,6 +13,7 @@ export interface Store {
   mode: "supabase" | "demo";
   listItems(): Promise<Item[]>;
   getSource(id: string): Promise<Source | null>;
+  listSources(): Promise<Source[]>;
   addSuggestions(source: NewSource, items: ExtractedItem[]): Promise<Item[]>;
   updateItem(id: string, patch: Partial<Item>): Promise<void>;
   deleteItem(id: string): Promise<void>;

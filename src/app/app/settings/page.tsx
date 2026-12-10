@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useProfile } from "@/lib/profile";
 import { getStore } from "@/lib/store";
@@ -41,6 +42,11 @@ export default function Settings() {
       <div className="card">
         <h2>🔔 Remind me via</h2>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{["Email", "Browser", "WhatsApp", "Telegram"].map((c) => <button key={c} className={`chip ${profile.channels.includes(c) ? "on" : ""}`} onClick={() => update({ channels: profile.channels.includes(c) ? profile.channels.filter((x) => x !== c) : [...profile.channels, c] })}>{c}</button>)}</div>
+      </div>
+      <div className="card">
+        <h2>🧪 AI lab</h2>
+        <div className="muted" style={{ fontSize: 13 }}>See how the AI works, and test its accuracy.</div>
+        <Link href="/app/ai" className="btn sm" style={{ alignSelf: "flex-start" }}>Open AI lab</Link>
       </div>
       <div className="card">
         <h2>🔒 Your data</h2>

@@ -36,6 +36,9 @@ export const demoStore: Store = {
   async listItems() {
     return load().items.filter((i) => i.status !== "dismissed");
   },
+  async listSources() {
+    return load().sources;
+  },
   async getSource(id) {
     return load().sources.find((s) => s.id === id) ?? null;
   },

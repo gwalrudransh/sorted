@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, Empty } from "@/components/Card";
 import { ItemRow } from "@/components/ItemRow";
-import { bucketOf, daysUntil, fmtDue, parseDue, weekdayName } from "@/lib/dates";
+import { bucketOf, daysUntil, fmtDue, parseDue, toDueString, weekdayName } from "@/lib/dates";
+import { getStore } from "@/lib/store";
 import { homeBoxes, useProfile } from "@/lib/profile";
 import { useItems } from "@/lib/store/use";
 import type { Item } from "@/lib/types";
@@ -13,7 +14,8 @@ export default function Today() {
   const { profile } = useProfile();
   const boxes = homeBoxes(profile);
   const [q, setQ] = useState("");
-  const [answer, setAnswer] = useState<Item[] | null>(null);
+  const [answer, setAnswer] = useState<AskResult | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const active = useMemo(() => items.filter((i) => i.status === "active"), [items]);
   const open = active.filter((i) => i.due);
@@ -37,19 +39,20 @@ export default function Today() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
-  function ask(e: React.FormEvent) {
+  async function ask(e: React.FormEvent) {
     e.preventDefault();
-    const t = q.toLowerCase();
-    let res: Item[];
-    if (/week/.test(t)) res = week.concat(today);
-    else if (/today/.test(t)) res = today;
-    else if (/overdue|late/.test(t)) res = overdue;
-    else if (/bill|pay|money/.test(t)) res = bills;
-    else if (/job|interview|appl/.test(t)) res = active.filter((i) => i.kind === "job");
-    else { const w = t.split(/\W+/).filter((x) => x.length > 2); res = active.filter((i) => w.some((x) => i.title.toLowerCase().includes(x))); }
-    setAnswer(res);
+    if (q.trim().length < 2) return;
+    setAsking(true);
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: q, today: toDueString(new Date()), items: items.filter((i) => i.status === "active"), sources: await getStore().listSources() }),
+      });
+      setAnswer(await res.json());
+    } catch { setAnswer({ error: "Couldn't reach Sorted." }); }
+    setAsking(false);
   }
-
 
   const briefParts = [
     overdue.length ? `${overdue.length} overdue` : null,
@@ -107,9 +110,14 @@ export default function Today() {
         <Card emoji="✨" title="Ask Sorted" color="#C9B8F5">
           <form onSubmit={ask} style={{ display: "flex", gap: 8 }}>
             <input className="input" style={{ height: 38, fontSize: 13 }} placeholder="What's due this week?" value={q} onChange={(e) => setQ(e.target.value)} />
-            <button className="btn sm" style={{ height: 38 }}>Ask</button>
+            <button className="btn sm" style={{ height: 38 }} disabled={asking}>{asking ? "…" : "Ask"}</button>
           </form>
-          {answer && (answer.length ? <div>{answer.slice(0, 5).map((i, n) => <ItemRow key={i.id} item={i} first={n === 0} />)}</div> : <Empty>Nothing matches that.</Empty>)}
+          {answer && (answer.error ? <Empty>{answer.error}</Empty> : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ fontSize: 13.5, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{answer.answer}</div>
+              {answer.steps?.length ? <div className="muted" style={{ fontSize: 11 }}>🔧 {answer.steps.map((s) => s.tool).join(" → ")} · {answer.engine}</div> : null}
+              {answer.citations?.length ? <div style={{ fontSize: 11.5 }}>{answer.citations.map((c, n) => <div key={n} className="muted" title={c.quote}>📎 {c.title}</div>)}</div> : null}
+            </div>))}
         </Card>
         <Card emoji="🎯" title="Priorities" color="#F9A8D4">
           {priorities.length ? priorities.map((i, n) => <div key={i.id} className="row" style={n === 0 ? { borderTop: 0 } : undefined}><b className="display" style={{ color: "#F9A8D4" }}>{n + 1}</b><div style={{ flex: 1, fontSize: 13.5 }}>{i.title}</div><span className="muted" style={{ fontSize: 11.5 }}>{fmtDue(i)}</span></div>) : <Empty>Nothing yet</Empty>}
@@ -140,3 +148,5 @@ function List({ list, empty, onDone }: { list: Item[]; empty: string; onDone: (i
     </div>
   ) : <Empty>{empty}</Empty>;
 }
+
+interface AskResult { error?: string; answer?: string; engine?: string; steps?: { tool: string }[]; citations?: { title: string; quote: string }[] }
