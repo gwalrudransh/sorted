@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { extractText, getDocumentProxy } from "unpdf";
 import { extract } from "@/lib/extract";
 
-export const runtime = "nodejs";
-
 const MAX_TEXT = 60_000;
 const MAX_PDF_BYTES = 8 * 1024 * 1024;
 
