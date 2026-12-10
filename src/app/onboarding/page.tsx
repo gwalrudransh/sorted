@@ -81,13 +81,14 @@ export default function Onboarding() {
             <Wrap>{["7 AM", "8 AM", "9 AM", "Off"].map((o) => <Opt key={o} on={p.brief === o} onClick={() => set({ brief: o })}>{o}</Opt>)}</Wrap>
           </>)}
           {step === 6 && (<>
-            <h1 className="display" style={H}>Where should Sorted look?</h1>
-            <div className="muted" style={{ fontSize: 13 }}>You can connect these later in Settings. Anything else can be pasted, uploaded or shared in.</div>
+            <h1 className="display" style={H}>Connect your apps so nothing slips</h1>
+            <div className="muted" style={{ fontSize: 13 }}>Connect now or later in Settings. Each one sends messages to Sorted so the AI can read them.</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {[["📧", "Gmail", "Reads new mail and finds dates, bills and jobs"], ["💬", "WhatsApp", "Forward messages to the Sorted bot (demo)"], ["✈️", "Telegram", "Forward messages to the Sorted bot"], ["📤", "Share from phone", "Use your phone's Share button"]].map(([e, n, d]) => (
+              {[["📧", "Gmail", "Reads new mail and finds dates, bills and jobs"], ["💬", "WhatsApp bot", "Forward messages to the Sorted bot (demo)"], ["✈️", "Telegram", "Forward messages to the Sorted bot"], ["💼", "LinkedIn", "Use Share, since LinkedIn blocks reading messages"], ["➕", "Other apps", "Anything else via Share, paste or upload"]].map(([e, n, d]) => (
                 <div key={n} className="row" style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "12px 14px", background: "var(--panel)" }}>
                   <span style={{ fontSize: 20 }}>{e}</span>
                   <div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 14 }}>{n}</div><div className="muted" style={{ fontSize: 12 }}>{d}</div></div>
+                  <button type="button" className="btn sm" onClick={() => toggle("channels", n)}>{p.channels.includes(n) ? "Chosen ✓" : n === "Gmail" ? "Connect" : "Set up later"}</button>
                 </div>
               ))}
             </div>
