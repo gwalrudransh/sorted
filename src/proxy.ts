@@ -22,6 +22,8 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/app") && !data.user && !isDemo) {
     return NextResponse.redirect(new URL("/", request.url));
   }
+  // A real signed-in user must never see demo data, even if an old demo cookie is still around.
+  if (data.user && isDemo) response.cookies.set("sorted_demo", "", { path: "/", maxAge: 0 });
   return response;
 }
 

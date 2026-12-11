@@ -7,6 +7,7 @@ export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 export async function connectGmail() {
+  document.cookie = "sorted_demo=; path=/; max-age=0";
   await supabaseBrowser().auth.signInWithOAuth({
     provider: "google",
     options: {

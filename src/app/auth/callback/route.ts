@@ -10,7 +10,11 @@ export async function GET(request: Request) {
   if (code) {
     const supabase = await supabaseServer();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(next, url.origin));
+    if (!error) {
+      const res = NextResponse.redirect(new URL(next, url.origin));
+      res.cookies.set("sorted_demo", "", { path: "/", maxAge: 0 });
+      return res;
+    }
   }
   return NextResponse.redirect(new URL("/?error=signin", url.origin));
 }
