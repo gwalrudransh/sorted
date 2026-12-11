@@ -212,6 +212,10 @@ More detail in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - [ ] Installable app (PWA) with Share-to-Sorted on Android
 - [ ] Google OAuth verification for public Gmail access
 
+## Author
+
+Built by [Rudransh](https://github.com/gwalrudransh).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
