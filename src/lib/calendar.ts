@@ -60,3 +60,15 @@ export async function syncCalendar(): Promise<CalResult> {
   notifyItemsChanged();
   return { imported: importedCount, pushed };
 }
+
+/** Adds one event to the primary Google Calendar. Used by the agent after the person approves. */
+export async function addCalendarEvent(title: string, due: string): Promise<string> {
+  const token = await gmailToken();
+  if (!token) throw new Error("Google isn't connected. Connect it in Settings first.");
+  const timed = due.includes("T");
+  const start = timed ? { dateTime: parseDue(due).toISOString() } : { date: due.slice(0, 10) };
+  const end = timed ? { dateTime: new Date(parseDue(due).getTime() + 3_600_000).toISOString() } : { date: toDueString(new Date(parseDue(due).getTime() + 86_400_000)) };
+  const r = await fetch(API, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ summary: title, start, end }) });
+  if (!r.ok) throw new Error(`Google Calendar said no (${r.status}).`);
+  return (await r.json()).id as string;
+}

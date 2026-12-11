@@ -8,7 +8,7 @@ import { useItems } from "@/lib/store/use";
 import { readProfile } from "@/lib/profile";
 
 const NAV: [string, string, string][] = [
-  ["/app", "☀️", "Today"], ["/app/activity", "🧾", "Activity log"], ["/app/review", "📥", "Review"],
+  ["/app", "☀️", "Today"], ["/app/agent", "🤖", "AI Agent"], ["/app/activity", "🧾", "Activity log"], ["/app/review", "📥", "Review"],
   ["/app/calendar", "📅", "Calendar"], ["/app/jobs", "💼", "Jobs"], ["/app/search", "🔎", "Search"],
 ];
 

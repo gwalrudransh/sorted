@@ -18,6 +18,7 @@ export const TOOL_DECLARATIONS = [
       properties: {
         when: { type: "string", enum: ["overdue", "today", "week", "later", "all"], description: "Time window" },
         kind: { type: "string", enum: ["deadline", "task", "bill", "appointment", "reply", "promise", "job", "any"] },
+        status: { type: "string", enum: ["active", "suggested", "done"], description: "active (default), suggested (waiting in Review) or done" },
       },
     },
   },
@@ -35,9 +36,10 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
   if (name === "list_items") {
     const when = String(args.when ?? "all");
     const kind = String(args.kind ?? "any");
-    const list = ctx.items.filter((i) => i.status === "active" && (kind === "any" || i.kind === kind) && (when === "all" || bucketOf(i) === when || (when === "week" && bucketOf(i) === "today")));
+    const status = String(args.status ?? "active");
+    const list = ctx.items.filter((i) => i.status === status && (kind === "any" || i.kind === kind) && (when === "all" || bucketOf(i) === when || (when === "week" && bucketOf(i) === "today")));
     if (!list.length) return { text: "No matching items." };
-    return { text: list.slice(0, 15).map((i) => `- ${i.title} (${i.kind}, ${fmtDue(i)}${i.amount ? ", " + i.amount : ""})`).join("\n") };
+    return { text: list.slice(0, 25).map((i) => `- [id ${i.id}] ${i.title} (${i.kind}, ${fmtDue(i)}${i.amount ? ", " + i.amount : ""}, confidence ${i.confidence}${i.note ? ", note: " + i.note : ""})`).join("\n") };
   }
   return { text: `Unknown tool ${name}` };
 }
