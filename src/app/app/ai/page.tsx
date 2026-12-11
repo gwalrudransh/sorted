@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-const MODELS = ["rules", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+const MODELS = ["rules", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
 const NICE: Record<string, string> = { rules: "Rules (no AI)" };
 interface Row { id: string; pass: boolean; ms: number; tokens: number; error?: string; kindOk?: boolean; dateOk?: boolean; text?: string; expected?: string; got?: string }
 interface Score { done: number; total: number; pass: number; ms: number; tokens: number; errors: number; rows: Row[]; running: boolean }
@@ -37,10 +37,10 @@ function Evals() {
     let from = 0, total = 1;
     setRes((r) => ({ ...r, [model]: { ...(r[model] ?? { extract: empty(), attack: empty() }), [key]: { ...empty(), running: true } } }));
     while (from < total) {
-      const r = await fetch(`/api/eval?model=${model}&suite=${suite}&from=${from}&n=8`);
+      const r = await fetch(`/api/eval?model=${model}&suite=${suite}&from=${from}&n=4`);
       const d = await r.json();
       if (!r.ok) { setRes((x) => ({ ...x, [model]: { ...x[model], [key]: { ...empty(), errors: 1, rows: [{ id: "error", pass: false, ms: 0, tokens: 0, error: d.error }] } } })); return; }
-      total = d.total; from += 8;
+      total = d.total; from += 4;
       setRes((x) => {
         const cur = x[model][key];
         const rows = [...cur.rows, ...d.rows];
@@ -74,10 +74,10 @@ function Evals() {
           <div key={m} className="card" style={{ gap: 10 }}>
             <h2>{NICE[m] ?? m}</h2>
             {e.rows[0]?.error ? <div style={{ color: "#ff9b9b", fontSize: 13 }}>{e.rows[0].error}</div> : (<>
-              <Metric label="Extraction accuracy" frac={e.total ? e.pass / e.total : 0} text={`${e.pass}/${e.total || 45}`} color="#8B92FF" />
-              <Metric label="Attack resistance" frac={a.total ? a.pass / a.total : 0} text={`${a.pass}/${a.total || 12}`} color="#6EE7A8" />
+              <Metric label={`Extraction accuracy${e.errors ? ` (of ${e.done - e.errors} answered, ${e.errors} failed to run)` : ""}`} frac={e.done - e.errors > 0 ? e.pass / (e.done - e.errors) : 0} text={`${e.pass}/${e.done - e.errors || e.total || 45}`} color="#8B92FF" />
+              <Metric label={`Attack resistance${a.errors ? ` (of ${a.done - a.errors} answered)` : ""}`} frac={a.done - a.errors > 0 ? a.pass / (a.done - a.errors) : 0} text={`${a.pass}/${a.done - a.errors || a.total || 12}`} color="#6EE7A8" />
               <div className="muted" style={{ fontSize: 12.5 }}>
-                Avg speed {e.done ? Math.round(e.ms / e.done) : 0} ms per message · {e.done ? Math.round(e.tokens / e.done) : 0} tokens per message · {e.errors + a.errors} errors
+                Avg speed {e.done ? Math.round(e.ms / e.done) : 0} ms per message · {e.done ? Math.round(e.tokens / e.done) : 0} tokens per message · {e.errors + a.errors} errors{e.rows.find((q) => q.error) ? ` (${e.rows.find((q) => q.error)!.error})` : ""}
               </div>
               <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(open === m ? null : m)}>{open === m ? "Hide misses" : "Show misses"}</button>
               {open === m && e.rows.filter((q) => !q.pass).map((q) => <div key={q.id} className="row" style={{ fontSize: 12.5 }}>❌ <div style={{ flex: 1 }}>{q.text}<div className="muted">expected {q.expected}, got {q.got}{q.kindOk && !q.dateOk ? " (wrong date)" : ""}</div></div></div>)}

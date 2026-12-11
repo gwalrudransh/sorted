@@ -17,7 +17,7 @@ export async function runAgent(question: string, ctx: Context, today: string): P
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const contents: Content[] = [{ role: "user", parts: [{ text: question }] }];
-      const models = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[];
+      const models = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"].filter(Boolean) as string[];
       let model = models[0];
       for (let turn = 0; turn < 4; turn++) {
         let res;
