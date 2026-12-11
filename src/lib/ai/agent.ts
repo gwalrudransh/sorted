@@ -1,4 +1,5 @@
 import { GoogleGenAI, type Content } from "@google/genai";
+import { trackedGenerate } from "./telemetry";
 import { TOOL_DECLARATIONS, runTool, type Context } from "./tools";
 import type { Hit } from "./rag";
 
@@ -22,7 +23,7 @@ export async function runAgent(question: string, ctx: Context, today: string): P
         let res;
         for (;;) {
           try {
-            res = await ai.models.generateContent({
+            res = await trackedGenerate(ai, "agent", {
               model,
               contents,
               config: { systemInstruction: SYSTEM.replace("{today}", today), tools: [{ functionDeclarations: [...TOOL_DECLARATIONS] }], temperature: 0.2 },

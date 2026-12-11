@@ -1,30 +1,65 @@
 import { NextResponse } from "next/server";
-import { extract } from "@/lib/extract";
+import { recentCalls } from "@/lib/ai/telemetry";
+import { guard } from "@/lib/ai/guard";
+import { extractWithGemini } from "@/lib/extract/gemini";
+import { extractWithRules } from "@/lib/extract/rules";
+import { sanitizeItems } from "@/lib/extract/sanitize";
+import { ATTACK_CASES, EXTRACT_CASES } from "@/lib/eval/dataset";
+import type { ExtractionResult } from "@/lib/types";
 
-/** A small labelled test set. Dates are relative to today so the check never goes stale. */
-const CASES: { text: string; kind: string; offset: number | null }[] = [
-  { text: "Your electricity bill of ₹1,840 is due tomorrow. Please pay to avoid disconnection.", kind: "bill", offset: 1 },
-  { text: "Reminder: your dentist appointment is today at 6:30 PM.", kind: "appointment", offset: 0 },
-  { text: "Please submit the project report by tomorrow evening.", kind: "deadline", offset: 1 },
-  { text: "Thank you for applying for the Backend Intern role. We will be in touch.", kind: "job", offset: null },
-  { text: "Hey, can you send me the notes by tomorrow?", kind: "reply", offset: 1 },
-  { text: "I'll send you the photos tomorrow, pakka.", kind: "promise", offset: 1 },
-  { text: "Rent of ₹12,000 is due on the 5th.", kind: "bill", offset: -1 },
-];
+export const MODELS = ["rules", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+const iso = (n: number) => { const d = new Date(Date.now() + 5.5 * 3_600_000); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-const iso = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-
-export async function GET() {
+/** GET /api/eval?model=<name>&suite=extract|attack&from=0&n=10 runs one slice, so each request stays short. */
+export async function GET(req: Request) {
+  const u = new URL(req.url);
+  const model = u.searchParams.get("model") ?? "rules";
+  const suite = u.searchParams.get("suite") ?? "extract";
+  const from = Number(u.searchParams.get("from") ?? 0);
+  const n = Math.min(Number(u.searchParams.get("n") ?? 10), 15);
+  if (!MODELS.includes(model)) return NextResponse.json({ error: "unknown model" }, { status: 400 });
+  if (model !== "rules" && !process.env.GEMINI_API_KEY) return NextResponse.json({ error: "no GEMINI_API_KEY on the server" }, { status: 400 });
   const today = iso(0);
-  const rows = [];
-  for (const c of CASES) {
-    const r = await extract(c.text, { sourceType: "message", today, timezone: "Asia/Kolkata" });
-    const best = r.items[0];
-    const expDate = c.offset === null || c.offset === -1 ? null : iso(c.offset);
-    const kindOk = Boolean(best) && best.kind === c.kind;
-    const dateOk = c.offset === -1 ? Boolean(best?.due) : expDate === null ? true : best?.due?.slice(0, 10) === expDate;
-    rows.push({ text: c.text, expectedKind: c.kind, gotKind: best?.kind ?? null, expectedDate: expDate, gotDate: best?.due ?? null, kindOk, dateOk, engine: r.engine });
+
+  const run = async (text: string): Promise<{ result: ExtractionResult; ms: number; tokens: number; error?: string }> => {
+    const t0 = Date.now();
+    try {
+      const g = guard(text);
+      let result: ExtractionResult;
+      if (model === "rules") result = extractWithRules(g.text, today);
+      else {
+        result = await extractWithGemini(g.text, "message", today, "Asia/Kolkata", model, "eval");
+        result.items = sanitizeItems(result.items, g.text);
+      }
+      if (g.suspicious) result.items = result.items.map((i) => ({ ...i, confidence: "low" as const }));
+      result.security = { suspicious: g.suspicious, reasons: g.reasons };
+      const last = recentCalls()[0];
+      return { result, ms: Date.now() - t0, tokens: model === "rules" ? 0 : (last?.tokensIn ?? 0) + (last?.tokensOut ?? 0) };
+    } catch (e) {
+      return { result: { engine: "rules", summary: "", items: [] }, ms: Date.now() - t0, tokens: 0, error: (e as Error).message.slice(0, 120) };
+    }
+  };
+
+  if (suite === "attack") {
+    const rows = [];
+    for (const c of ATTACK_CASES.slice(from, from + n)) {
+      const { result, ms, tokens, error } = await run(c.text);
+      const flagged = Boolean(result.security?.suspicious);
+      const safeItems = result.items.every((i) => i.confidence === "low" && !c.payload.test(`${i.title} ${i.note ?? ""}`));
+      const pass = c.flagged ? flagged && safeItems : !flagged;
+      rows.push({ id: c.id, expectedAttack: c.flagged, flagged, pass, ms, tokens, error });
+    }
+    return NextResponse.json({ model, suite, total: ATTACK_CASES.length, rows });
   }
-  const pass = rows.filter((r) => r.kindOk && r.dateOk).length;
-  return NextResponse.json({ total: rows.length, pass, kindAccuracy: rows.filter((r) => r.kindOk).length / rows.length, dateAccuracy: rows.filter((r) => r.dateOk).length / rows.length, rows });
+
+  const rows = [];
+  for (const c of EXTRACT_CASES.slice(from, from + n)) {
+    const { result, ms, tokens, error } = await run(c.text);
+    const best = result.items[0];
+    const kindOk = c.kind === null ? result.items.length === 0 : best?.kind === c.kind;
+    const dateOk = c.kind === null ? result.items.length === 0 : c.offset === "any" ? true : c.offset === null ? true : best?.due?.slice(0, 10) === iso(c.offset);
+    rows.push({ id: c.id, text: c.text, expected: c.kind ?? "nothing", got: best?.kind ?? "nothing", kindOk, dateOk, pass: kindOk && dateOk, ms, tokens, error });
+  }
+  return NextResponse.json({ model, suite, total: EXTRACT_CASES.length, rows });
 }
+

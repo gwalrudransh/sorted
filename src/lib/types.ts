@@ -45,6 +45,8 @@ export interface ExtractionResult {
   engine: "gemini" | "rules";
   /** One-line summary of the source. */
   summary: string;
+  /** Set when the text looked like a prompt-injection attempt. */
+  security?: { suspicious: boolean; reasons: string[] };
 }
 
 export type ItemStatus = "suggested" | "active" | "done" | "dismissed";

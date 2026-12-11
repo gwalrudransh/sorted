@@ -4,7 +4,7 @@ import { readProfile } from "@/lib/profile";
 import { notifyItemsChanged } from "@/lib/store/use";
 import type { Item } from "@/lib/types";
 
-export interface AddResult { added: Item[]; toReview: Item[]; summary: string; engine: string }
+export interface AddResult { added: Item[]; toReview: Item[]; summary: string; engine: string; security?: { suspicious: boolean; reasons: string[] } }
 
 /** Sends text or a file to the AI, saves what it finds, and auto-adds the sure ones. */
 export async function addFromInput(input: { text?: string; file?: File; sourceType?: string }): Promise<AddResult> {
@@ -31,15 +31,16 @@ export async function addFromInput(input: { text?: string; file?: File; sourceTy
     { type: data.sourceType, title: data.fileName ?? first.slice(0, 60), content: data.text, summary: data.summary, fileName: data.fileName },
     data.items,
   );
+  if (store.mode === "supabase" && items[0]?.sourceId) fetch("/api/index-source", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: items[0].sourceId }) }).catch(() => {});
   const auto = readProfile().autoAdd;
   const added: Item[] = [];
   const toReview: Item[] = [];
   for (const it of items) {
-    if (auto && it.confidence === "high" && it.due) {
+    if (auto && !data.security?.suspicious && it.confidence === "high" && it.due) {
       await store.updateItem(it.id, { status: "active" });
       added.push({ ...it, status: "active" });
     } else toReview.push(it);
   }
   notifyItemsChanged();
-  return { added, toReview, summary: data.summary, engine: data.engine };
+  return { added, toReview, summary: data.summary, engine: data.engine, security: data.security };
 }

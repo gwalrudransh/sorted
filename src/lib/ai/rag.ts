@@ -1,7 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import type { Source } from "@/lib/types";
+import { record } from "./telemetry";
 
-export interface Hit { sourceId: string; sourceTitle: string; text: string; score: number; method: "embedding" | "keyword" }
+export interface Hit { sourceId: string; sourceTitle: string; text: string; score: number; method: "embedding" | "keyword" | "hybrid" }
 
 const EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001";
 const cache = new Map<string, number[]>();
@@ -21,15 +22,17 @@ const cosine = (a: number[], b: number[]) => {
   return d / (Math.sqrt(x * y) || 1);
 };
 
-async function embed(texts: string[]): Promise<number[][]> {
+export async function embed(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_DOCUMENT"): Promise<number[][]> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const missing = texts.filter((t) => !cache.has(t));
+  const missing = texts.filter((t) => !cache.has(taskType + t));
   for (let i = 0; i < missing.length; i += 90) {
     const batch = missing.slice(i, i + 90);
-    const res = await ai.models.embedContent({ model: EMBED_MODEL, contents: batch });
-    res.embeddings?.forEach((e, n) => cache.set(batch[n], e.values ?? []));
+    const t0 = Date.now();
+    const res = await ai.models.embedContent({ model: EMBED_MODEL, contents: batch, config: { outputDimensionality: 768, taskType } });
+    await record({ at: new Date().toISOString(), kind: "embed", model: EMBED_MODEL, tokensIn: batch.reduce((a, t) => a + Math.ceil(t.length / 4), 0), tokensOut: 0, latencyMs: Date.now() - t0, ok: true });
+    res.embeddings?.forEach((e, n) => cache.set(taskType + batch[n], e.values ?? []));
   }
-  return texts.map((t) => cache.get(t) ?? []);
+  return texts.map((t) => cache.get(taskType + t) ?? []);
 }
 
 const STOP = new Set("the a an and or to of in on for is are was were be i you it my me what when who how do did can with at by this that".split(" "));
@@ -49,8 +52,8 @@ export async function retrieve(query: string, sources: Source[], k = 4): Promise
   if (!pieces.length || !query.trim()) return [];
   if (process.env.GEMINI_API_KEY) {
     try {
-      const vecs = await embed([query, ...pieces.map((p) => p.text)]);
-      const [qv, ...pv] = vecs;
+      const [qv] = await embed([query], "RETRIEVAL_QUERY");
+      const pv = await embed(pieces.map((p) => p.text));
       return pieces
         .map((p, i) => ({ sourceId: p.s.id, sourceTitle: p.s.title, text: p.text, score: cosine(qv, pv[i]), method: "embedding" as const }))
         .sort((a, b) => b.score - a.score).slice(0, k).filter((h) => h.score > 0.45);

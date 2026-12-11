@@ -2,7 +2,7 @@ import type { Item, Source } from "@/lib/types";
 import { bucketOf, fmtDue } from "@/lib/dates";
 import { retrieve, type Hit } from "./rag";
 
-export interface Context { items: Item[]; sources: Source[] }
+export interface Context { items: Item[]; sources: Source[]; retriever?: (query: string) => Promise<Hit[]> }
 
 export const TOOL_DECLARATIONS = [
   {
@@ -27,7 +27,8 @@ export interface ToolResult { text: string; hits?: Hit[] }
 
 export async function runTool(name: string, args: Record<string, unknown>, ctx: Context): Promise<ToolResult> {
   if (name === "search_messages") {
-    const hits = await retrieve(String(args.query ?? ""), ctx.sources, 4);
+    const q = String(args.query ?? "");
+    const hits = ctx.retriever ? await ctx.retriever(q).catch(() => retrieve(q, ctx.sources, 4)) : await retrieve(q, ctx.sources, 4);
     if (!hits.length) return { text: "No saved messages matched.", hits };
     return { text: hits.map((h, i) => `[${i + 1}] (${h.sourceTitle}) ${h.text}`).join("\n\n"), hits };
   }

@@ -14,11 +14,13 @@
 ## AI engineering
 | Concept | Where |
 |---|---|
-| Structured extraction (Gemini + JSON schema, rules-engine fallback) | `src/lib/extract` |
-| RAG: chunking, embeddings, cosine retrieval, keyword fallback | `src/lib/ai/rag.ts` |
+| Structured extraction (Gemini + JSON schema, validated output, rules fallback) | `src/lib/extract` |
+| **Prompt-injection defence** (hidden-text stripping, detection, data/instruction separation, low-trust handling) | `src/lib/ai/guard.ts` |
+| **RAG**: chunking, embeddings, **hybrid search in Postgres (pgvector + full-text, reciprocal rank fusion)**, LLM re-rank | `src/lib/ai/rag.ts`, `dbrag.ts`, `supabase/migrations/002_ai.sql` |
 | Tool-using agent (`list_items`, `search_messages`) with visible steps and citations | `src/lib/ai/agent.ts` |
-| MCP server (JSON-RPC over HTTP) exposing the same tools to other AI apps | `src/app/api/mcp/route.ts` |
-| Evals: labelled test set run against the live extractor | `/app/ai` and `src/app/api/eval` |
+| **MCP server** (JSON-RPC over HTTP) exposing the same tools to other AI apps | `src/app/api/mcp/route.ts` |
+| **Evals**: 45 labelled messages + 12 security cases, compared across models and a no-AI baseline | `src/lib/eval`, `/app/ai` |
+| **Observability**: every AI call logged with tokens, latency and errors | `src/lib/ai/telemetry.ts`, `/app/ai` |
 
 Try the MCP server: `curl -X POST <site>/api/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
 
@@ -31,7 +33,7 @@ npm install
 cp .env.example .env.local   # optional: add Supabase and Gemini keys
 npm run dev
 ```
-With no keys it runs in demo mode: data stays in your browser and a rules engine replaces Gemini. Run `supabase/schema.sql` in the Supabase SQL editor to enable real accounts.
+With no keys it runs in demo mode: data stays in your browser and a rules engine replaces Gemini. Run `supabase/schema.sql`, then `supabase/migrations/002_ai.sql`, in the Supabase SQL editor to enable real accounts, vector search and AI logging.
 
 ## Honest limits
 - Gmail is the only source that can be read automatically. LinkedIn and Instagram don't allow reading personal messages, so those use Share.

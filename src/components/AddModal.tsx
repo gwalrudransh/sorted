@@ -28,6 +28,7 @@ export function AddModal({ onClose }: { onClose: () => void }) {
         {result ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>{result.added.length + result.toReview.length === 0 ? "I didn't find anything with a date in that." : `Found ${result.added.length + result.toReview.length} thing${result.added.length + result.toReview.length === 1 ? "" : "s"} ✓`}</div>
+            {result.security?.suspicious && <div style={{ background: "rgba(255,155,155,0.12)", border: "1px solid rgba(255,155,155,0.4)", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, color: "#ff9b9b" }}>🛡️ Sorted spotted something suspicious ({result.security.reasons.join(", ")}). Nothing from this message is added automatically.</div>}
             <div className="muted" style={{ fontSize: 13 }}>{result.summary}</div>
             {[...result.added.map((i) => ({ i, a: true })), ...result.toReview.map((i) => ({ i, a: false }))].map(({ i, a }) => (
               <div key={i.id} className="row" style={{ borderTop: "1px solid var(--line)" }}>
